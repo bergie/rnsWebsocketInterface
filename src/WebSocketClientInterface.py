@@ -8,6 +8,7 @@
 #    mode = gateway
 #    target_host = 127.0.0.1
 #    target_port = 43245
+#    ssl = false
 #    bitrate = 1_000_000
 
 from time import sleep
@@ -80,6 +81,7 @@ class WebSocketClientInterface(Interface):
         target_host = ifconf.get("target_host", None)
         target_port = ifconf.get("target_port", None)
         bitrate     = ifconf.get("bitrate", self.BITRATE_GUESS)
+        use_ssl     = ifconf.as_bool("ssl") if "ssl" in ifconf else False
         
 
         # In case no port is specified, we abort setup by
@@ -116,6 +118,7 @@ class WebSocketClientInterface(Interface):
         self.target_host = target_host
         self.target_port = target_port
         self.bitrate     = bitrate
+        self.use_ssl     = use_ssl
 
         self.detached = False
         self.initiator = connected_websocket is None
@@ -151,7 +154,7 @@ class WebSocketClientInterface(Interface):
             try:
                 RNS.log("Establishing WebSocket connection for "+str(self)+"...", RNS.LOG_DEBUG)
                 async with websockets.connect(
-                    "ws://" + self.target_host + ":" + str(self.target_port),
+                    self._target_uri(),
                     open_timeout=self.INITIAL_CONNECT_TIMEOUT,
                     max_size=None,
                 ) as websocket:
@@ -181,6 +184,10 @@ class WebSocketClientInterface(Interface):
                     break
 
                 await asyncio.sleep(self.RECONNECT_WAIT)
+
+    def _target_uri(self):
+        scheme = "wss" if self.use_ssl else "ws"
+        return scheme + "://" + self.target_host + ":" + str(self.target_port)
     
     def process_incoming(self, data):
         if self.online and not self.detached:

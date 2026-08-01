@@ -8,6 +8,9 @@
 #    mode = gateway
 #    bind_ip = 127.0.0.1
 #    bind_port = 43245
+#    ssl = false
+#    certfile = /path/to/fullchain.pem
+#    keyfile = /path/to/privkey.pem
 #    bitrate = 1_000_000
 
 from time import sleep
@@ -15,6 +18,7 @@ import threading
 import asyncio
 import time
 import os
+import ssl
 
 import RNS
 from RNS.Interfaces.Interface import Interface
@@ -103,12 +107,21 @@ class WebSocketServerInterface(Interface):
         bind_ip        = ifconf.get("bind_ip", "0.0.0.0")
         bind_port      = ifconf.get("bind_port", None)
         bitrate        = ifconf.get("bitrate", self.BITRATE_GUESS)
+        use_ssl        = ifconf.as_bool("ssl") if "ssl" in ifconf else False
+        certfile       = ifconf.get("certfile", None)
+        keyfile        = ifconf.get("keyfile", None)
         
 
         # In case no port is specified, we abort setup by
         # raising an exception.
         if bind_port == None:
             raise ValueError(f"No port specified for {self}")
+
+        if use_ssl and (not certfile or not keyfile):
+            raise ValueError(f"Both certfile and keyfile must be specified when SSL is enabled for {self}")
+
+        if not use_ssl and (certfile or keyfile):
+            raise ValueError(f"SSL must be enabled when certfile or keyfile is specified for {self}")
 
         # All interfaces must supply a hardware MTU value
         # to the RNS Transport instance. This value should
@@ -128,7 +141,16 @@ class WebSocketServerInterface(Interface):
         self.bind_ip        = bind_ip
         self.bind_port      = bind_port
         self.bitrate        = bitrate
+        self.use_ssl        = use_ssl
+        self.ssl_context    = None
         self.spawned_interfaces = []
+
+        if certfile and keyfile:
+            self.ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            self.ssl_context.load_cert_chain(
+                certfile=certfile,
+                keyfile=keyfile,
+            )
 
         # Since all required parameters are now configured,
         # we will try starting the WebSocket server.
@@ -160,7 +182,13 @@ class WebSocketServerInterface(Interface):
             self.loop.close()
 
     async def _start_server(self):
-        self.server = await websockets.serve(self.incoming_connection, self.bind_ip, self.bind_port, max_size=None)
+        self.server = await websockets.serve(
+            self.incoming_connection,
+            self.bind_ip,
+            self.bind_port,
+            max_size=None,
+            ssl=self.ssl_context,
+        )
 
     async def incoming_connection(self, websocket, *args):
         RNS.log("Accepting incoming WebSocket connection", RNS.LOG_VERBOSE)

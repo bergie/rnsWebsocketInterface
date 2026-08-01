@@ -51,6 +51,7 @@ your Reticulum configuration.
   mode = gateway
   bind_ip = 0.0.0.0
   bind_port = 45236
+  ssl = false
   bitrate = 10000000
 ```
 
@@ -64,8 +65,49 @@ your Reticulum configuration.
   mode = gateway
   target_host = 127.0.0.1
   target_port = 45236
+  ssl = false
   bitrate = 10000000
 ```
+
+### TLS
+
+TLS is disabled by default. To terminate TLS in the Python server, enable it and
+provide both the certificate chain and private key:
+
+```ini
+[[Secure WebSocket Server]]
+  type = WebSocketServerInterface
+  enabled = true
+  name = Secure WebSocket Server Interface
+  mode = gateway
+  bind_ip = 0.0.0.0
+  bind_port = 443
+  ssl = true
+  certfile = /etc/letsencrypt/live/ws.example.com/fullchain.pem
+  keyfile = /etc/letsencrypt/live/ws.example.com/privkey.pem
+  bitrate = 10000000
+```
+
+An initiating client selects `wss://` by enabling TLS. Certificates issued by a
+CA trusted by Python, such as Let's Encrypt, don't require client-side key files:
+
+```ini
+[[Secure WebSocket Client]]
+  type = WebSocketClientInterface
+  enabled = true
+  name = Secure WebSocket Client Interface
+  mode = gateway
+  target_host = ws.example.com
+  target_port = 443
+  ssl = true
+  bitrate = 10000000
+```
+
+When Caddy or another reverse proxy terminates TLS, leave `ssl = false` on the
+Python server and bind it to a private or loopback address. Configure the remote
+client with `ssl = true` so it connects to the proxy over `wss://`. A Python
+server configured with `ssl = true` requires both `certfile` and `keyfile`, since
+it must perform the TLS handshake itself.
 
 Start Reticulum normally after updating the configuration:
 
