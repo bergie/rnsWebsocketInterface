@@ -252,19 +252,19 @@ class WebSocketServerInterface(Interface):
             return remote[0], remote[1]
         return "unknown", 0
 
-    def received_announce(self, from_spawned=False):
+    def received_announce(self, from_spawned=False, size=None):
         if from_spawned:
             self.ia_freq_deque.append(time.time())
 
-    def sent_announce(self, from_spawned=False):
+    def sent_announce(self, from_spawned=False, size=None):
         if from_spawned:
             self.oa_freq_deque.append(time.time())
 
-    def received_path_request(self, from_spawned=False):
+    def received_path_request(self, from_spawned=False, size=None):
         if from_spawned:
             self.ip_freq_deque.append(time.time())
 
-    def sent_path_request(self, from_spawned=False):
+    def sent_path_request(self, from_spawned=False, size=None):
         if from_spawned:
             self.op_freq_deque.append(time.time())
 
